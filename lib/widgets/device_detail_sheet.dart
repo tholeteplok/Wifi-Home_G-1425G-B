@@ -22,6 +22,11 @@ class DeviceDetailSheet {
     required bool isPaused,
     String? bedtimeEndTime,
   }) {
+    final initialParentalState =
+        ProviderScope.containerOf(context, listen: false)
+            .read(parentalStateProvider);
+    final resolvedGroupLabel = initialParentalState.resolvedGroupLabel(device);
+
     AppBottomSheet.show(
       context,
       builder: (ctx) {
@@ -76,7 +81,7 @@ class DeviceDetailSheet {
                         ? 'Dijeda otomatis (Bedtime s/d $bedtimeEndTime)'
                         : (device.isActive ? 'Online' : 'Offline')),
               ),
-              _buildDetailRow(ctx, 'Grup Parental', device.groupLabel),
+              _buildDetailRow(ctx, 'Grup Parental', resolvedGroupLabel),
               if (device.hostname != null)
                 _buildDetailRow(ctx, 'Hostname Bawaan', device.hostname!),
               const SizedBox(height: 14),
@@ -263,8 +268,12 @@ class DeviceDetailSheet {
   static void _showMoveGroupDialog(BuildContext context, Device device) {
     final container = ProviderScope.containerOf(context, listen: false);
     final parentalState = container.read(parentalStateProvider);
-    final List<Map<String, dynamic>> options = parentalState.groups.isNotEmpty
-        ? parentalState.groups
+    final currentGroupOid = parentalState.resolvedGroupOid(device);
+    final selectableGroups = parentalState.groups
+        .where((g) => g.name.toLowerCase() != 'paused')
+        .toList();
+    final List<Map<String, dynamic>> options = selectableGroups.isNotEmpty
+        ? selectableGroups
             .map((g) => {'oid': g.oid, 'name': g.displayName})
             .toList()
         : [
@@ -293,7 +302,7 @@ class DeviceDetailSheet {
               ...options.map((opt) {
                 final oid = opt['oid'] as int;
                 final name = opt['name'] as String;
-                final isCurrent = device.groupId == oid;
+                final isCurrent = currentGroupOid == oid;
 
                 return ListTile(
                   shape: RoundedRectangleBorder(

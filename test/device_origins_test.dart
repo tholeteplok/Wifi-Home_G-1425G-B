@@ -33,7 +33,7 @@ void main() {
       const devUnknown = Device(
         mac: '00:11:22:33:44:55',
       );
-      expect(devUnknown.groupLabel, 'Umum');
+      expect(devUnknown.groupLabel, 'Belum masuk grup');
     });
   });
 }

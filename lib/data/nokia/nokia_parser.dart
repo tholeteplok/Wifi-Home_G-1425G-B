@@ -1236,13 +1236,18 @@ class NokiaParser {
   static String? _extractField(String obj, List<String> keys) {
     for (final key in keys) {
       final pattern = RegExp(
-        '(?:^|[,{\\s])["\x27]?$key["\x27]?\\s*:\\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^,"\'<}\\n]+))',
+        '(?:^|[,{\\s])["\x27]?$key["\x27]?\\s*:\\s*(?:"((?:\\\\.|[^"\\\\])*)"|\x27((?:\\\\.|[^\x27\\\\])*)\x27|([^,"\'<}\\n]+))',
         multiLine: true,
       );
       final match = pattern.firstMatch(obj);
       if (match != null) {
         final raw = match.group(1) ?? match.group(2) ?? match.group(3);
-        return raw?.trim();
+        if (raw == null) return null;
+        return raw
+            .replaceAll(r"\'", "'")
+            .replaceAll(r'\"', '"')
+            .replaceAll(r'\\', r'\')
+            .trim();
       }
     }
     return null;

@@ -82,10 +82,13 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       final macLower = dev.mac.toLowerCase();
       final isPaused = pausedMacs.contains(macLower);
       final bedtimeEnd = bedtimeUntilByMac[macLower];
+      final resolvedOid = parentalState.resolvedGroupOid(dev);
       return DeviceTile(
         device: dev,
         isPaused: isPaused,
         bedtimeEndTime: bedtimeEnd,
+        groupLabel:
+            resolvedOid != null ? parentalState.resolvedGroupLabel(dev) : null,
         onTap: () => DeviceDetailSheet.show(
           context,
           ref,
@@ -222,17 +225,8 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final map = <String, List<Device>>{};
 
     if (_groupingMode == DeviceGroupingMode.byGroup) {
-      // Gunakan urutan grup parental dari router jika tersedia
-      final groupNameByMac = <String, String>{};
-      for (final g in parentalState.groups) {
-        for (final mac in g.deviceMacs) {
-          groupNameByMac[mac.toLowerCase()] = g.displayName;
-        }
-      }
-
       for (final dev in devices) {
-        final key =
-            groupNameByMac[dev.mac.toLowerCase()] ?? dev.groupLabel;
+        final key = parentalState.resolvedGroupLabel(dev);
         map.putIfAbsent(key, () => []).add(dev);
       }
     } else {

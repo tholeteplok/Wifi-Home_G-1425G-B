@@ -67,6 +67,7 @@ class DeviceTile extends StatelessWidget {
   final VoidCallback? onMoreTap;
   final bool isPaused;
   final String? bedtimeEndTime;
+  final String? groupLabel;
 
   const DeviceTile({
     super.key,
@@ -75,6 +76,7 @@ class DeviceTile extends StatelessWidget {
     this.onMoreTap,
     this.isPaused = false,
     this.bedtimeEndTime,
+    this.groupLabel,
   });
 
   @override
@@ -158,10 +160,11 @@ class DeviceTile extends StatelessWidget {
                               ? c.purple
                               : (device.isActive ? c.success : c.offline)),
                     ),
-                    if (device.groupId != null) ...[
+                    if ((groupLabel != null && groupLabel!.isNotEmpty) ||
+                        device.groupId != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        device.groupLabel,
+                        groupLabel ?? device.groupLabel,
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w500,

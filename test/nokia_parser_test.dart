@@ -312,6 +312,25 @@ void main() {
       expect(devs[2].isActive, false);
       expect(devs[2].friendlyName, 'HP Lama');
     });
+
+    test('parseLanDevices unescapes JS escaped quotes in HostName', () {
+      const lanHtml = r'''
+        var device_cfg = [
+          {
+            _oid: 1,
+            HostName: "HUAWEI_MatePad_SE_11\'\'-20",
+            IPAddress: '192.168.1.69',
+            MACAddress: 'f2:a2:ce:b5:de:b5',
+            Active: 1,
+            InterfaceType: '802.11n'
+          }
+        ];
+      ''';
+
+      final devs = NokiaParser.parseLanDevices(lanHtml);
+      expect(devs.length, 1);
+      expect(devs.first.hostname, "HUAWEI_MatePad_SE_11''-20");
+    });
   });
 }
 

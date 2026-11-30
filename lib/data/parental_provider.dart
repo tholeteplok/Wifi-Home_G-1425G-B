@@ -144,6 +144,29 @@ class ParentalDashboardState {
         (sum, g) => sum + g.blockedUrlCount,
       );
 
+  /// Cari grup parental asli router (`NPCProfileList`) untuk [device].
+  /// Mencocokkan MAC pada grup router lebih dulu, lalu fallback ke [Device.groupId].
+  DeviceGroup? groupForDevice(Device device) {
+    final macLower = device.mac.toLowerCase();
+    for (final g in groups) {
+      if (g.deviceMacs.any((m) => m.toLowerCase() == macLower)) {
+        return g;
+      }
+    }
+    if (device.groupId != null) {
+      return groups.where((g) => g.oid == device.groupId).firstOrNull;
+    }
+    return null;
+  }
+
+  /// OID grup ter-resolusi untuk [device] (sumber utama router, fallback lokal).
+  int? resolvedGroupOid(Device device) =>
+      groupForDevice(device)?.oid ?? device.groupId;
+
+  /// Label grup ramah untuk [device] dari grup asli router, atau fallback [Device.groupLabel].
+  String resolvedGroupLabel(Device device) =>
+      groupForDevice(device)?.displayName ?? device.groupLabel;
+
   /// Normalisasi domain agar perbandingan subdomain / `www.` / URL konsisten.
   static String normalizeDomain(String raw) {
     var clean = raw.trim().toLowerCase();

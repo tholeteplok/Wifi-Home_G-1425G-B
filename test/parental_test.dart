@@ -219,6 +219,34 @@ void main() {
       expect(updated.dnsTopApps.first['name'], 'YouTube');
       expect(updated.activeLimits['aa:bb:cc:dd:ee:ff']['remainingSeconds'], 1800);
     });
+
+    test('ParentalDashboardState resolves router group membership before local fallback', () {
+      const state = ParentalDashboardState(
+        groups: [
+          DeviceGroup(
+            oid: 1,
+            name: 'HomeGroup',
+            isHomeGroup: true,
+            deviceMacs: ['aa:bb:cc:dd:ee:01'],
+          ),
+          DeviceGroup(
+            oid: 2,
+            name: 'Anak',
+            deviceMacs: ['9a:7f:d7:6b:e4:0c'],
+          ),
+        ],
+      );
+
+      // MAC ditemukan di grup Anak pada router meski groupId lokal null
+      const matchedDev = Device(mac: '9A:7F:D7:6B:E4:0C');
+      expect(state.resolvedGroupOid(matchedDev), 2);
+      expect(state.resolvedGroupLabel(matchedDev), 'Anak');
+
+      // Perangkat belum ada di grup mana pun
+      const ungroupedDev = Device(mac: '12:34:56:78:9a:bc');
+      expect(state.resolvedGroupOid(ungroupedDev), isNull);
+      expect(state.resolvedGroupLabel(ungroupedDev), 'Belum masuk grup');
+    });
   });
 
   group('ParentalScreen Widget Tests', () {

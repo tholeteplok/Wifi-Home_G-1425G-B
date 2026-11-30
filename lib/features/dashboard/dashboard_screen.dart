@@ -231,10 +231,14 @@ class DashboardScreen extends ConsumerWidget {
                                   .any((m) => m.toLowerCase() == macLower),
                         )
                         .firstOrNull;
+                    final resolvedOid = parentalState.resolvedGroupOid(dev);
                     return DeviceTile(
                       device: dev,
                       isPaused: isPaused,
                       bedtimeEndTime: bedtimeGroup?.sleepSchedule?.endTime,
+                      groupLabel: resolvedOid != null
+                          ? parentalState.resolvedGroupLabel(dev)
+                          : null,
                       onTap: () => DeviceDetailSheet.show(
                         context,
                         ref,

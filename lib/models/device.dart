@@ -50,7 +50,7 @@ class Device {
       case 3:
         return 'Tamu';
       default:
-        return groupId != null ? 'Grup $groupId' : 'Umum';
+        return groupId != null ? 'Grup $groupId' : 'Belum masuk grup';
     }
   }
 

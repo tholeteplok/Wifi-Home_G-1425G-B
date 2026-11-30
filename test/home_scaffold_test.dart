@@ -234,7 +234,6 @@ void main() {
                     hostname: 'POCO-M7-Pro-5G',
                     band: DeviceBand.wifi5ghz,
                     isActive: true,
-                    groupId: 1,
                   ),
                 ],
                 wifiConfigs: [
@@ -264,7 +263,13 @@ void main() {
                 ],
                 groups: [
                   DeviceGroup(oid: 1, name: 'HomeGroup', isHomeGroup: true),
-                  DeviceGroup(oid: 2, name: 'Anak', hasInternet: true),
+                  DeviceGroup(
+                    oid: 2,
+                    name: 'Anak',
+                    hasInternet: true,
+                    deviceMacs: ['26:9f:8b:a3:ba:cc'],
+                  ),
+                  DeviceGroup(oid: 4, name: 'Paused', hasInternet: false),
                 ],
               ),
             ),
@@ -320,14 +325,24 @@ void main() {
     expect(find.text('Online Sekarang (1)'), findsOneWidget);
 
     // Ketukan perangkat di Online Sekarang langsung membuka DeviceDetailSheet
+    // dan me-resolve grup asli dari ParentalDashboardState serta menyaring Paused di Pindah Grup
     await tester.tap(
       find.descendant(of: beranda, matching: find.text('POCO-M7-Pro-5G')),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Umum'), findsNothing);
+    expect(find.text('Grup Parental'), findsOneWidget);
+    expect(find.text('Anak'), findsWidgets);
     expect(find.text('Pantau Web & Aplikasi Perangkat Ini'), findsOneWidget);
     expect(find.text('Pindah Grup'), findsOneWidget);
     expect(find.text('Jeda Akses'), findsOneWidget);
-    Navigator.of(tester.element(find.text('Pindah Grup'))).pop();
+
+    await tester.tap(find.text('Pindah Grup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pindah Grup Parental'), findsOneWidget);
+    expect(find.text('Rumah'), findsOneWidget);
+    expect(find.text('Dijeda'), findsNothing);
+    Navigator.of(tester.element(find.text('Pindah Grup Parental'))).pop();
     await tester.pumpAndSettle();
 
     // Tab 2: Perangkat
