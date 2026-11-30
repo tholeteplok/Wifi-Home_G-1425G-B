@@ -1,0 +1,8 @@
+{
+  "COMPANION_HOST_LABEL": "home-server",
+  "COMPANION_LAN_HOST": "192.168.1.100",
+  "COMPANION_TAILSCALE_HOST": "home-server.example.ts.net",
+  "COMPANION_TAILSCALE_IP": "100.64.0.1",
+  "PROTECTED_SERVER_MAC": "",
+  "DEFAULT_GUEST_PSK": "GuestWiFi123"
+}
