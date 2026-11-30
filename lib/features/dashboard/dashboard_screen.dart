@@ -17,6 +17,7 @@ import '../../widgets/action_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/confirm_dialog.dart';
+import '../../widgets/device_detail_sheet.dart';
 import '../../widgets/device_tile.dart';
 import '../../widgets/hero_banner_card.dart';
 import '../../widgets/status_card.dart';
@@ -126,7 +127,7 @@ class DashboardScreen extends ConsumerWidget {
 
             const SizedBox(height: 8),
 
-            // 2. Baris 4 Tombol Aksi Cepat (Pause, Guest, Controls, Hub)
+            // 2. Baris 3 Tombol Aksi Cepat Nyata (Jeda, Tamu, Uji Speed)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -160,29 +161,27 @@ class DashboardScreen extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: QuickActionSquareCard(
-                      iconName: AppIcons.controls,
-                      label: 'Kontrol',
+                      iconName: AppIcons.speed,
+                      label: 'Uji Speed',
                       color: c.primary,
-                      onTap: onNavigateToControls,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: QuickActionSquareCard(
-                      iconName: AppIcons.hub,
-                      label: 'Hub',
-                      color: c.primary,
-                      onTap: onNavigateToHub,
+                      onTap: () => _showSpeedtestSheet(context, ref, router),
                     ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-            // 3. Kartu Kesehatan Optik & Trafik Ringkas (Dark Navy Card)
-            _buildOpticalHealthCard(context, wan, router),
+            // 3. Strip Status Kesehatan Optik Ringkas (tautan ke detail di Hub)
+            AppCompactStatusStrip(
+              dotColor: wan.isOpticalHealthy ? c.online : c.warning,
+              text:
+                  'Optik Rx: ${wan.gponRxPower != null ? '${wan.gponRxPower!.toStringAsFixed(1)} dBm' : '--'} • Uptime: ${wan.uptimeFormatted}${router.cpuTemp != null ? ' • CPU: ${router.cpuTemp!.toStringAsFixed(0)}°C' : ''}',
+              badgeLabel: wan.isOpticalHealthy ? 'Optik Baik' : 'Cek Serat',
+              badgeColor: wan.isOpticalHealthy ? c.success : c.warning,
+              onTap: onNavigateToHub,
+            ),
 
             // 4. Seksi "Online Sekarang"
             SectionHeader(
@@ -236,7 +235,13 @@ class DashboardScreen extends ConsumerWidget {
                       device: dev,
                       isPaused: isPaused,
                       bedtimeEndTime: bedtimeGroup?.sleepSchedule?.endTime,
-                      onTap: onNavigateToDevices,
+                      onTap: () => DeviceDetailSheet.show(
+                        context,
+                        ref,
+                        device: dev,
+                        isPaused: isPaused,
+                        bedtimeEndTime: bedtimeGroup?.sleepSchedule?.endTime,
+                      ),
                     );
                   },
                 ),
@@ -347,141 +352,27 @@ class DashboardScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      router.modelName ?? AppConstants.routerModelName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${state.activeDeviceCount} aktif • 5G (${state.count5Ghz}) • 2.4G (${state.count24Ghz}) • Kabel (${state.countWired})',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
+              Text(
+                router.modelName ?? AppConstants.routerModelName,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
                 ),
               ),
-              const SizedBox(width: 10),
-              ElevatedButton.icon(
-                onPressed: () => _showSpeedtestSheet(context, ref, router),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: c.primary,
-                  minimumSize: const Size(0, 38),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                icon: AppIcon(
-                  AppIcons.speed,
-                  color: c.primary,
-                  size: 16,
-                ),
-                label: const Text(
-                  'Uji Speed',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              const SizedBox(height: 2),
+              Text(
+                '${state.activeDeviceCount} aktif • 5G (${state.count5Ghz}) • 2.4G (${state.count24Ghz}) • Kabel (${state.countWired})',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.8),
+                  fontSize: 11.5,
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOpticalHealthCard(
-    BuildContext context,
-    WanStatus wan,
-    RouterStatus router,
-  ) {
-    final c = context.appColors;
-    final rxText = wan.gponRxPower != null
-        ? '${wan.gponRxPower!.toStringAsFixed(1)} dBm'
-        : '--';
-    final totalTraffic = router.trafficInBytes != null
-        ? RouterStatus.formatBytes(
-            (router.trafficInBytes ?? 0) + (router.trafficOutBytes ?? 0),
-          )
-        : '--';
-
-    return HeroBannerCard(
-      variant: HeroBannerVariant.darkNavy,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'KESEHATAN OPTIK & TRAFIK',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.7,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Text(
-                      totalTraffic,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    StatusBadge(
-                      label: wan.isOpticalHealthy ? 'Optik Baik' : 'Cek Serat',
-                      color: wan.isOpticalHealthy ? c.success : c.warning,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Rx: $rxText • Uptime: ${wan.uptimeFormatted}${router.cpuTemp != null ? ' • CPU: ${router.cpuTemp!.toStringAsFixed(0)}°C' : ''}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          ElevatedButton(
-            onPressed: onNavigateToHub,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: c.primary,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(0, 38),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: const Text(
-              'Detail',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
           ),
         ],
       ),
@@ -536,144 +427,154 @@ class DashboardScreen extends ConsumerWidget {
   ) {
     final c = context.appColors;
     final guest = state.guestWifi;
-    final guestEnabled = guest?.isEnabled ?? false;
+    final isOn = guest?.isEnabled ?? false;
     final guestSsid = guest != null && !guest.ssid.startsWith('ALHN-')
         ? guest.ssid
         : '${state.primary24Ghz?.ssid ?? AppConstants.defaultWifiFallbackSsid}_Guest';
-    final guestPskCtrl =
-        TextEditingController(text: guest?.psk ?? AppConstants.defaultGuestPsk);
 
     AppBottomSheet.show(
       context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          bool isOn = guestEnabled;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              16,
-              24,
-              MediaQuery.of(ctx).viewInsets.bottom + 24,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppBottomSheet.dragHandle(ctx),
+            const SizedBox(height: 18),
+            Row(
               children: [
-                AppBottomSheet.dragHandle(ctx),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: c.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: AppIcon(AppIcons.guest, color: c.primary, size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Wi-Fi Tamu (SSID Slot 2)',
-                            style: AppTheme.headingMediumOf(ctx),
-                          ),
-                          Text(
-                            'Client Isolation aktif otomatis demi keamanan LAN',
-                            style: AppTheme.bodySmallOf(ctx),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: c.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: AppIcon(AppIcons.guest, color: c.primary, size: 22),
                 ),
-                const SizedBox(height: 18),
-                if (isOn && guest != null) ...[
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: c.border),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Wi-Fi Tamu (SSID Slot 2)',
+                        style: AppTheme.headingMediumOf(ctx),
                       ),
-                      child: QrImageView(
-                        data: guest.qrWifiString,
-                        size: 160,
-                        backgroundColor: Colors.white,
+                      Text(
+                        'Client Isolation aktif otomatis demi keamanan LAN',
+                        style: AppTheme.bodySmallOf(ctx),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: Text(
-                      'SSID: ${guest.ssid}${guest.psk != null ? " • Sandi: ${guest.psk}" : ""}',
-                      style: AppTheme.bodyMediumOf(ctx)
-                          .copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ] else ...[
-                  TextField(
-                    controller: guestPskCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Sandi Wi-Fi Tamu (minimal 8 karakter)',
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          onNavigateToWifi();
-                        },
-                        child: const Text('Kelola di Wi-Fi'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          final nextEnable = !isOn;
-                          Navigator.pop(ctx);
-                          final ok = await ref
-                              .read(routerStateProvider.notifier)
-                              .toggleGuestWifi(
-                                enable: nextEnable,
-                                ssid: guestSsid,
-                                psk: nextEnable ? guestPskCtrl.text.trim() : null,
-                              );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  ok
-                                      ? 'Wi-Fi Tamu ${nextEnable ? "diaktifkan" : "dinonaktifkan"}.'
-                                      : 'Gagal mengubah Wi-Fi Tamu.',
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isOn ? c.danger : c.primary,
-                        ),
-                        child: Text(isOn ? 'Matikan Tamu' : 'Aktifkan Tamu'),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
-          );
-        },
+            const SizedBox(height: 18),
+            if (isOn && guest != null) ...[
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: QrImageView(
+                    data: guest.qrWifiString,
+                    size: 160,
+                    backgroundColor: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: Text(
+                  'SSID: ${guest.ssid}${guest.psk != null ? " • Sandi: ${guest.psk}" : ""}',
+                  style: AppTheme.bodyMediumOf(ctx)
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ] else ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: c.surfaceVariant,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: c.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Jaringan: $guestSsid',
+                      style: AppTheme.bodyMediumOf(ctx).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Aktifkan langsung di sini atau atur SSID & sandi lengkap di tab Wi-Fi.',
+                      style: AppTheme.bodySmallOf(ctx),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      onNavigateToWifi();
+                    },
+                    child: const Text('Kelola di Wi-Fi'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final nextEnable = !isOn;
+                      Navigator.pop(ctx);
+                      final ok = await ref
+                          .read(routerStateProvider.notifier)
+                          .toggleGuestWifi(
+                            enable: nextEnable,
+                            ssid: guestSsid,
+                            psk: nextEnable
+                                ? (guest?.psk ?? AppConstants.defaultGuestPsk)
+                                : null,
+                          );
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ok
+                                  ? 'Wi-Fi Tamu ${nextEnable ? "diaktifkan" : "dinonaktifkan"}.'
+                                  : 'Gagal mengubah Wi-Fi Tamu.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isOn ? c.danger : c.primary,
+                    ),
+                    child: Text(isOn ? 'Matikan Tamu' : 'Aktifkan Tamu'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ).whenComplete(guestPskCtrl.dispose);
+    );
   }
 
   void _showSpeedtestSheet(

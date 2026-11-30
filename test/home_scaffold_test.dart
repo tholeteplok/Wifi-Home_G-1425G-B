@@ -4,13 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hifi_app/core/theme/app_theme.dart';
 import 'package:hifi_app/data/parental_provider.dart';
 import 'package:hifi_app/data/router_provider.dart';
+import 'package:hifi_app/features/dashboard/dashboard_screen.dart';
 import 'package:hifi_app/features/dashboard/home_scaffold.dart';
+import 'package:hifi_app/features/settings/settings_screen.dart';
+import 'package:hifi_app/features/stats/hub_stats_screen.dart';
 import 'package:hifi_app/models/device.dart';
 import 'package:hifi_app/models/group.dart';
 import 'package:hifi_app/models/router_status.dart';
 import 'package:hifi_app/models/service_schedule.dart';
 import 'package:hifi_app/models/wan_status.dart';
 import 'package:hifi_app/models/wifi_config.dart';
+import 'package:hifi_app/widgets/action_button.dart';
+import 'package:hifi_app/widgets/hero_banner_card.dart';
+import 'package:hifi_app/widgets/router_dns_card.dart';
+import 'package:hifi_app/widgets/status_card.dart';
 import 'package:solar_iconkit/solar_iconkit.dart';
 
 class _FakeRouterNotifier extends StateNotifier<RouterDashboardState>
@@ -251,6 +258,10 @@ void main() {
             (_) => _FakeParentalNotifier(
               const ParentalDashboardState(
                 isRouterOnline: true,
+                isServiceOnline: true,
+                dnsTopApps: [
+                  {'name': 'YouTube', 'count': 42},
+                ],
                 groups: [
                   DeviceGroup(oid: 1, name: 'HomeGroup', isHomeGroup: true),
                   DeviceGroup(oid: 2, name: 'Anak', hasInternet: true),
@@ -274,20 +285,62 @@ void main() {
     await tester.pump();
 
     // Tab 1: Beranda
+    final beranda = find.byType(DashboardScreen);
     expect(find.text('Home Wi-Fi'), findsOneWidget);
-    expect(find.text('Uji Speed'), findsOneWidget);
+    expect(
+      find.descendant(of: beranda, matching: find.byType(HeroBannerCard)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: beranda,
+        matching: find.byType(QuickActionSquareCard),
+      ),
+      findsNWidgets(3),
+    );
+    expect(
+      find.descendant(of: beranda, matching: find.text('Uji Speed')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: beranda,
+        matching: find.byType(AppCompactStatusStrip),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: beranda,
+        matching: find.textContaining('Optik Rx: -19.2 dBm'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Optik Baik'), findsOneWidget);
     expect(find.text('Online Sekarang (1)'), findsOneWidget);
+
+    // Ketukan perangkat di Online Sekarang langsung membuka DeviceDetailSheet
+    await tester.tap(
+      find.descendant(of: beranda, matching: find.text('POCO-M7-Pro-5G')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pantau Web & Aplikasi Perangkat Ini'), findsOneWidget);
+    expect(find.text('Pindah Grup'), findsOneWidget);
+    expect(find.text('Jeda Akses'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Pindah Grup'))).pop();
+    await tester.pumpAndSettle();
 
     // Tab 2: Perangkat
     await tester.tap(find.text('Perangkat'));
     await tester.pump();
     expect(find.text('Per Grup Profil'), findsOneWidget);
 
-    // Tab 3: Wi-Fi
+    // Tab 3: Wi-Fi (tanpa ikon QR duplikat di AppBar)
     await tester.tap(find.text('Wi-Fi'));
     await tester.pump();
     expect(find.text('NAMA JARINGAN (SSID)'), findsOneWidget);
     expect(find.text('Smart Wi-Fi'), findsOneWidget);
+    expect(find.byTooltip('Bagikan QR Wi-Fi'), findsNothing);
 
     // Tab 4: Kontrol
     await tester.tap(find.text('Kontrol'));
@@ -297,6 +350,50 @@ void main() {
     // Tab 5: Hub
     await tester.tap(find.text('Hub'));
     await tester.pump();
-    expect(find.text('Penggunaan Data'), findsOneWidget);
+    final hub = find.byType(HubStatsScreen);
+    expect(
+      find.descendant(of: hub, matching: find.text('Penggunaan Data')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: hub,
+        matching: find.text('Aplikasi Terpopuler (AdGuard DNS)'),
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(find.text('Hub & Diagnostik'));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: hub,
+        matching: find.text('Perbaikan Cepat & Diagnostik'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: hub, matching: find.text('DNS Router & AdGuard')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: hub, matching: find.byType(RouterDnsCard)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: hub, matching: find.text('Tampilan & Akun')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: hub, matching: find.text('Keluar dari Router')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byTooltip('Pengaturan'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(find.text('Tema Aplikasi'), findsOneWidget);
+    expect(find.text('Spesifikasi Firmware & Hardware'), findsOneWidget);
+    expect(find.text('Keluar dari Router'), findsOneWidget);
   });
 }

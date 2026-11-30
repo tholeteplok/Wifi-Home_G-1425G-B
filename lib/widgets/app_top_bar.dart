@@ -39,7 +39,7 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
     return AppBar(
       backgroundColor: c.background,
       elevation: 0,
-      titleSpacing: 20,
+      titleSpacing: ModalRoute.of(context)?.canPop == true ? 0 : 20,
       title: Row(
         children: [
           if (showBrandIcon) ...[
@@ -91,7 +91,7 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
       actions: [
         ...?extraActions,
         if (showThemeToggle)
-          _TopBarIconButton(
+          AppTopBarActionButton(
             tooltip: isDark ? 'Beralih ke Mode Siang' : 'Beralih ke Mode Malam',
             onTap: () {
               final brightness = MediaQuery.platformBrightnessOf(context);
@@ -104,7 +104,7 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
             ),
           ),
         if (onRefresh != null)
-          _TopBarIconButton(
+          AppTopBarActionButton(
             tooltip: 'Segarkan data',
             onTap: isLoading ? null : onRefresh,
             child: isLoading
@@ -128,12 +128,14 @@ class AppTopBar extends ConsumerWidget implements PreferredSizeWidget {
   }
 }
 
-class _TopBarIconButton extends StatelessWidget {
+/// Tombol ikon terpusat untuk action di [AppTopBar].
+class AppTopBarActionButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onTap;
   final Widget child;
 
-  const _TopBarIconButton({
+  const AppTopBarActionButton({
+    super.key,
     required this.tooltip,
     required this.onTap,
     required this.child,

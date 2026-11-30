@@ -111,12 +111,19 @@ class FakeParentalNotifier extends StateNotifier<ParentalDashboardState>
   }) async =>
       true;
 
+  bool? lastLunarEnabled;
+  String? lastLunarClientIp;
+
   @override
   Future<bool> toggleLunarClientPack({
     required bool enable,
     String? clientIp,
-  }) async =>
-      true;
+  }) async {
+    lastLunarEnabled = enable;
+    lastLunarClientIp = clientIp;
+    state = state.copyWith(lunarClientBlocked: enable);
+    return true;
+  }
 }
 
 void main() {
@@ -245,6 +252,7 @@ void main() {
       expect(find.text('Kontrol Keluarga'), findsOneWidget);
       expect(find.text('Layanan Pendamping Offline'), findsOneWidget);
       expect(find.text('Kontrol Tidak Terjangkau'), findsOneWidget);
+      expect(find.text('Jeda internet waktu keluarga'), findsNothing);
     });
 
     testWidgets('ParentalScreen renders direct router mode without companion PC',
@@ -287,6 +295,8 @@ void main() {
       await tester.pump();
 
       expect(find.text('Kontrol Langsung ke Router Nokia'), findsOneWidget);
+      expect(find.text('DIRECT'), findsOneWidget);
+      expect(find.byTooltip('Tambah Profil Grup'), findsNothing);
       expect(find.text('Anak'), findsOneWidget);
       expect(find.text('1 Situs'), findsOneWidget);
       expect(find.text('5× akses ditolak router'), findsOneWidget);
@@ -301,37 +311,37 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      final fakeNotifier = FakeParentalNotifier(
+        const ParentalDashboardState(
+          isRouterOnline: true,
+          isServiceOnline: true,
+          serviceConnectionType: 'lan',
+          groups: [
+            DeviceGroup(
+              oid: 1,
+              name: 'HomeGroup',
+              hasInternet: true,
+              isHomeGroup: true,
+              deviceMacs: ['00:11:22:33:44:55'],
+            ),
+            DeviceGroup(
+              oid: 2,
+              name: 'Children',
+              hasInternet: false,
+              deviceMacs: ['aa:bb:cc:dd:ee:ff'],
+            ),
+          ],
+          antiVpnEnabled: true,
+          dnsTopApps: [
+            {'name': 'YouTube', 'count': 45},
+          ],
+        ),
+      );
+
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            parentalStateProvider.overrideWith(
-              (ref) => FakeParentalNotifier(
-                const ParentalDashboardState(
-                  isRouterOnline: true,
-                  isServiceOnline: true,
-                  serviceConnectionType: 'lan',
-                  groups: [
-                    DeviceGroup(
-                      oid: 1,
-                      name: 'HomeGroup',
-                      hasInternet: true,
-                      isHomeGroup: true,
-                      deviceMacs: ['00:11:22:33:44:55'],
-                    ),
-                    DeviceGroup(
-                      oid: 2,
-                      name: 'Children',
-                      hasInternet: false,
-                      deviceMacs: ['aa:bb:cc:dd:ee:ff'],
-                    ),
-                  ],
-                  antiVpnEnabled: true,
-                  dnsTopApps: [
-                    {'name': 'YouTube', 'count': 45},
-                  ],
-                ),
-              ),
-            ),
+            parentalStateProvider.overrideWith((ref) => fakeNotifier),
           ],
           child: SolarIconTheme(
             style: SolarIconStyle.lineDuotone,
@@ -345,13 +355,29 @@ void main() {
 
       await tester.pump();
 
-      expect(find.text('Layanan Pendamping Terhubung'), findsOneWidget);
+      expect(
+        find.textContaining('Layanan Pendamping Terhubung'),
+        findsOneWidget,
+      );
+      expect(find.text('LAN'), findsOneWidget);
       expect(find.text('Rumah'), findsOneWidget);
       expect(find.text('Anak'), findsOneWidget);
       expect(find.text('DIJEDA'), findsOneWidget);
       expect(find.text('AKTIF'), findsWidgets);
       expect(find.text('Proteksi Anti-VPN & DoH'), findsOneWidget);
-      expect(find.text('YouTube'), findsOneWidget);
+      expect(find.text('Blokir Domain Lunar Client'), findsOneWidget);
+      expect(find.text('Teratas: YouTube (45 kueri)'), findsOneWidget);
+      expect(find.text('Buka Pemantauan Web & Aplikasi'), findsOneWidget);
+      expect(find.text('Pantau Lengkap'), findsNothing);
+      expect(find.text('Jeda internet waktu keluarga'), findsNothing);
+
+      // Uji saklar Lunar Client Global di Kontrol Keluarga
+      final lunarSwitch = find.byType(Switch).last;
+      await tester.ensureVisible(lunarSwitch);
+      await tester.tap(lunarSwitch);
+      await tester.pumpAndSettle();
+      expect(fakeNotifier.lastLunarEnabled, isTrue);
+      expect(fakeNotifier.lastLunarClientIp, isNull);
     });
   });
 }

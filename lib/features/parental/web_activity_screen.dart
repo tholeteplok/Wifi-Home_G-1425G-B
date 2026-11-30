@@ -11,6 +11,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/device_tile.dart';
+import '../../widgets/router_dns_card.dart';
 import '../../widgets/status_card.dart';
 import 'service_schedule_screen.dart';
 
@@ -269,8 +270,8 @@ class _WebActivityScreenState extends ConsumerState<WebActivityScreen> {
               ),
             ),
 
-            // 2B. Sensor DNS Router Nokia -> AdGuard Home
-            _buildRouterDnsSensorCard(context, parentalState, parentalNotifier),
+            // 2B. Strip status DNS Router Nokia -> AdGuard Home (ketuk untuk atur)
+            _buildCompactDnsStatusStrip(context, parentalState),
 
             // 3. Kolom Pencarian
             Padding(
@@ -480,134 +481,27 @@ class _WebActivityScreenState extends ConsumerState<WebActivityScreen> {
     );
   }
 
-  Widget _buildRouterDnsSensorCard(
+  Widget _buildCompactDnsStatusStrip(
     BuildContext context,
     ParentalDashboardState state,
-    ParentalStateNotifier notifier,
   ) {
     final c = context.appColors;
     final isAdGuardDns = state.isRouterDnsPointingToAdGuard;
-    final currentDns = state.routerPrimaryDns ?? AppConstants.defaultRouterIp;
-    final secDns = state.routerSecondaryDns ?? '--';
     final isSealed = isAdGuardDns &&
         state.routerSecondaryDns == AppConstants.companionLanHost;
 
-    return StatusCard(
-      backgroundColor: isSealed
-          ? c.primary.withValues(alpha: 0.08)
-          : c.warning.withValues(alpha: 0.08),
-      border: BorderSide(
-        color: isSealed
-            ? c.primary.withValues(alpha: 0.28)
-            : c.warning.withValues(alpha: 0.35),
-      ),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: (isSealed ? c.primary : c.warning).withValues(alpha: 0.14),
-          shape: BoxShape.circle,
-        ),
-        child: AppIcon(
-          AppIcons.router,
-          color: isSealed ? c.primary : c.warning,
-          size: 20,
-        ),
-      ),
-      title: isSealed
-          ? 'Sensor DNS Router Kedap ($currentDns)'
-          : (isAdGuardDns
-              ? 'Secondary DNS Masih Bocor ($currentDns / $secDns)'
-              : 'DNS Router Belum Diarahkan ke AdGuard ($currentDns)'),
-      subtitle: isSealed
-          ? 'Primary & Secondary DNS terkunci ke ${AppConstants.companionLanHost}. Matikan & nyalakan ulang Wi-Fi HP jika baru diaktifkan.'
-          : (isAdGuardDns
-              ? 'Kunci Secondary DNS ke ${AppConstants.companionLanHost} agar Android/Windows tidak membypass blokir.'
-              : 'Arahkan Primary & Secondary DNS router ke ${AppConstants.companionLanHost} agar pantauan & blokir URL bekerja penuh.${state.routerDnsLockedByIsp ? " (Catatan: akun userAdmin dibatasi ISP — jika gagal, atur via superadmin/AdGuard DHCP.)" : ""}'),
-      trailing: isSealed
-          ? TextButton(
-              onPressed: () async {
-                bool allowReboot = false;
-                if (state.routerDnsRequiresReboot) {
-                  final confirmed = await ConfirmDialog.show(
-                    this.context,
-                    title: 'Router Perlu Restart',
-                    message:
-                        'Firmware ${AppConstants.routerModelName} memerlukan restart router (±1–2 menit) agar perubahan DNS DHCP aktif. Lanjutkan?',
-                    confirmLabel: 'Lanjutkan & Restart',
-                    isDestructive: false,
-                  );
-                  if (!confirmed || !mounted) return;
-                  allowReboot = true;
-                }
-                final ok = await notifier.configureRouterAdGuardDns(
-                  enable: false,
-                  allowReboot: allowReboot,
-                );
-                if (mounted) {
-                  ScaffoldMessenger.of(this.context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        ok
-                            ? 'DNS router dikembalikan ke default (${AppConstants.defaultRouterIp}).'
-                            : (ref.read(parentalStateProvider).errorMessage ??
-                                'Gagal mengembalikan DNS router.'),
-                      ),
-                    ),
-                  );
-                }
-              },
-              child: const Text('Default'),
-            )
-          : ElevatedButton(
-              onPressed: () async {
-                bool allowReboot = false;
-                if (state.routerDnsRequiresReboot) {
-                  final confirmed = await ConfirmDialog.show(
-                    this.context,
-                    title: 'Router Perlu Restart',
-                    message:
-                        'Firmware ${AppConstants.routerModelName} memerlukan restart router (±1–2 menit) agar perubahan DNS DHCP aktif. Lanjutkan?',
-                    confirmLabel: 'Lanjutkan & Restart',
-                    isDestructive: false,
-                  );
-                  if (!confirmed || !mounted) return;
-                  allowReboot = true;
-                }
-                final messenger = ScaffoldMessenger.of(this.context);
-                messenger
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text('Mengatur DNS router ke AdGuard Home...'),
-                    ),
-                  );
-                final ok = await notifier.configureRouterAdGuardDns(
-                  enable: true,
-                  allowReboot: allowReboot,
-                );
-                if (mounted) {
-                  messenger
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          ok
-                              ? 'DNS router dikunci ke ${AppConstants.companionLanHost}. Matikan & nyalakan ulang Wi-Fi HP.'
-                              : (ref.read(parentalStateProvider).errorMessage ??
-                                  'Gagal mengatur DNS router.'),
-                        ),
-                      ),
-                    );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: c.warning,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              child: Text(isAdGuardDns ? 'Kunci DNS' : 'Aktifkan'),
-            ),
+    final statusText = isSealed
+        ? 'DNS Router: Terkunci ke AdGuard (${AppConstants.companionLanHost})'
+        : (isAdGuardDns
+            ? 'DNS Router: Secondary belum terkunci (${state.routerSecondaryDns ?? "--"})'
+            : 'DNS Router: Belum diarahkan ke AdGuard (${state.routerPrimaryDns ?? AppConstants.defaultRouterIp})');
+
+    return AppCompactStatusStrip(
+      dotColor: isSealed ? c.online : c.warning,
+      text: statusText,
+      badgeLabel: isSealed ? 'Kedap' : 'Atur DNS',
+      badgeColor: isSealed ? c.online : c.warning,
+      onTap: () => RouterDnsCard.showSheet(context),
     );
   }
 

@@ -343,3 +343,83 @@ class AppSegmentTabs extends StatelessWidget {
     );
   }
 }
+
+/// Baris status ramping terpusat (titik warna + teks ringkas + opsional badge/tautan).
+/// Dipakai saat status normal agar tidak memakan ruang kartu besar.
+class AppCompactStatusStrip extends StatelessWidget {
+  final Color dotColor;
+  final String text;
+  final String? badgeLabel;
+  final Color? badgeColor;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry? margin;
+
+  const AppCompactStatusStrip({
+    super.key,
+    required this.dotColor,
+    required this.text,
+    this.badgeLabel,
+    this.badgeColor,
+    this.onTap,
+    this.margin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: dotColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (badgeLabel != null) ...[
+            const SizedBox(width: 8),
+            StatusBadge(label: badgeLabel!, color: badgeColor ?? dotColor),
+          ],
+          if (onTap != null) ...[
+            const SizedBox(width: 4),
+            AppIcon(AppIcons.chevronRight, size: 16, color: c.textSecondary),
+          ],
+        ],
+      ),
+    );
+
+    return Container(
+      margin: margin ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.border),
+      ),
+      child: onTap != null
+          ? Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(14),
+                child: content,
+              ),
+            )
+          : content,
+    );
+  }
+}

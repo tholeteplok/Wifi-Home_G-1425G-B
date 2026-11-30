@@ -10,7 +10,6 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/device_tile.dart';
-import '../../widgets/hero_banner_card.dart';
 import '../../widgets/status_card.dart';
 import 'service_schedule_screen.dart';
 import 'web_activity_screen.dart';
@@ -35,11 +34,6 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
     final state = ref.watch(parentalStateProvider);
     final notifier = ref.read(parentalStateProvider.notifier);
 
-    final childGroup = state.groups
-            .where((g) => !g.isHomeGroup && g.name.toLowerCase() != 'paused')
-            .firstOrNull ??
-        state.groups.where((g) => !g.isHomeGroup).firstOrNull;
-
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppTopBar(
@@ -51,13 +45,6 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
                 : 'Belum terhubung ke kontrol router'),
         isLoading: state.isLoading,
         onRefresh: () => notifier.refresh(),
-        extraActions: [
-          IconButton(
-            icon: AppIcon(AppIcons.add, color: c.textPrimary, size: 22),
-            tooltip: 'Tambah Profil Grup',
-            onPressed: () => _showCreateGroupDialog(notifier),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => notifier.refresh(),
@@ -66,13 +53,10 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(top: 4, bottom: 32),
           children: [
-            // 1. Dark Navy Pause Banner (Fiberly Reference)
-            _buildPauseHouseBanner(context, childGroup, state, notifier),
-
-            // 2. Status Banner Koneksi
+            // 1. Status Koneksi (ramping saat normal, kartu penuh saat offline)
             _buildConnectionBanner(context, state, notifier),
 
-            // 3. Seksi Profil Keluarga
+            // 2. Seksi Profil Keluarga
             if (!state.hasAnyControl && state.groups.isEmpty)
               _buildOfflineHelper(context)
             else ...[
@@ -95,16 +79,12 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
                   (group) => _buildGroupCard(context, group, state, notifier),
                 ),
 
-              // 4. Kartu Guard & Anti-VPN (Fiberly Shield Box + AdGuard)
+              // 3. Kartu Guard & Anti-VPN (Fiberly Shield Box + AdGuard)
               const SectionHeader(title: 'Perlindungan & Keamanan'),
               _buildShieldGuardCard(context, state, notifier),
 
-              // 5. Wawasan DNS, Web & Aplikasi (Live + Cache Offline)
-              SectionHeader(
-                title: 'Wawasan DNS & Aplikasi',
-                actionLabel: 'Pantau Lengkap',
-                onActionTap: () => _openWebActivityScreen(context),
-              ),
+              // 4. Ringkasan Wawasan DNS & Aplikasi (1 pintu ke Pantau Web & Aplikasi)
+              const SectionHeader(title: 'Wawasan DNS & Aplikasi'),
               _buildDnsInsightsCard(context, state, notifier),
             ],
           ],
@@ -121,77 +101,6 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
     );
   }
 
-  Widget _buildPauseHouseBanner(
-    BuildContext context,
-    DeviceGroup? targetGroup,
-    ParentalDashboardState state,
-    ParentalStateNotifier notifier,
-  ) {
-    final c = context.appColors;
-    final isPaused = targetGroup?.isPaused ?? false;
-    final groupLabel = targetGroup?.displayName ?? 'Anak';
-
-    return HeroBannerCard(
-      variant: HeroBannerVariant.darkNavy,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isPaused
-                      ? 'Grup $groupLabel sedang dijeda'
-                      : 'Jeda internet waktu keluarga',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isPaused
-                      ? 'Ketuk tombol untuk mengaktifkan kembali akses.'
-                      : 'Waktu belajar atau makan? Jeda perangkat grup $groupLabel.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          ElevatedButton.icon(
-            onPressed: targetGroup == null
-                ? null
-                : () => _confirmToggleGroup(targetGroup, !isPaused, notifier),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isPaused ? c.success : c.primary,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            icon: AppIcon(
-              isPaused ? AppIcons.play : AppIcons.pause,
-              color: Colors.white,
-              size: 17,
-            ),
-            label: Text(
-              isPaused ? 'Lanjut' : 'Jeda',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildConnectionBanner(
     BuildContext context,
     ParentalDashboardState state,
@@ -201,40 +110,21 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
 
     if (state.isServiceOnline) {
       final isLan = state.serviceConnectionType == 'lan';
-      return StatusCard(
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: c.online.withValues(alpha: 0.14),
-            shape: BoxShape.circle,
-          ),
-          child: AppIcon(AppIcons.cloudOnline, color: c.online, size: 20),
-        ),
-        title: 'Layanan Pendamping Terhubung',
-        subtitle: isLan
-            ? 'Mode Hybrid penuh via LAN (${AppConstants.companionDisplayHost}:8090)'
-            : 'Mode Hybrid penuh via Tailscale (${AppConstants.companionDisplayHost})',
-        trailing: StatusBadge(
-          label: isLan ? 'LAN' : 'REMOTE',
-          color: c.online,
-        ),
+      return AppCompactStatusStrip(
+        dotColor: c.online,
+        text:
+            'Layanan Pendamping Terhubung • ${isLan ? "${AppConstants.companionDisplayHost}:8090" : AppConstants.companionDisplayHost}',
+        badgeLabel: isLan ? 'LAN' : 'REMOTE',
+        badgeColor: c.online,
       );
     }
 
     if (state.isRouterOnline) {
-      return StatusCard(
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: c.primary.withValues(alpha: 0.14),
-            shape: BoxShape.circle,
-          ),
-          child: AppIcon(AppIcons.router, color: c.primary, size: 20),
-        ),
-        title: 'Kontrol Langsung ke Router Nokia',
-        subtitle:
-            'Pause, Jadwal Tidur, Pindah Grup & Filter URL aktif. Nyalakan PC untuk Timer & Anti-VPN.',
-        trailing: StatusBadge(label: 'DIRECT', color: c.primary),
+      return AppCompactStatusStrip(
+        dotColor: c.primary,
+        text: 'Kontrol Langsung ke Router Nokia',
+        badgeLabel: 'DIRECT',
+        badgeColor: c.primary,
       );
     }
 
@@ -711,6 +601,46 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
                   )
                 : null,
           ),
+        if (state.isServiceOnline)
+          StatusCard(
+            leading: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: (state.lunarClientBlocked ? c.danger : c.primary)
+                    .withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: AppIcon(
+                AppIcons.gamepad,
+                color: state.lunarClientBlocked ? c.danger : c.primary,
+                size: 22,
+              ),
+            ),
+            title: 'Blokir Domain Lunar Client',
+            subtitle: state.lunarClientBlocked
+                ? 'Aktif memblokir lunarclient.com, lunarclient.gg & moonsworth.com (Global)'
+                : 'Blokir global lunarclient.com, lunarclient.gg & moonsworth.com via AdGuard',
+            trailing: Switch(
+              value: state.lunarClientBlocked,
+              onChanged: (val) async {
+                final ok = await notifier.toggleLunarClientPack(enable: val);
+                if (!context.mounted) return;
+                final err = ref.read(parentalStateProvider).errorMessage;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        ok
+                            ? 'Blokir Lunar Client ${val ? "diaktifkan" : "dinonaktifkan"} secara global.'
+                            : (err ??
+                                'Gagal mengubah blokir Lunar Client di AdGuard Home.'),
+                      ),
+                    ),
+                  );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -747,6 +677,18 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
       );
     }
 
+    int asCount(dynamic v) =>
+        v is int ? v : int.tryParse(v?.toString() ?? '') ?? 0;
+
+    final totalQueries = topDomains.isNotEmpty
+        ? topDomains.fold<int>(0, (sum, d) => sum + asCount(d['count']))
+        : topApps.fold<int>(0, (sum, a) => sum + asCount(a['count']));
+    final totalBlockedRules =
+        state.totalBlockedUrls + state.adGuardBlockedDomains.length;
+    final topLabel = topApps.isNotEmpty
+        ? '${topApps.first['name'] ?? 'Aplikasi'} (${asCount(topApps.first['count'])} kueri)'
+        : '${topDomains.first['domain'] ?? topDomains.first['name'] ?? 'Domain'} (${asCount(topDomains.first['count'])} kali)';
+
     return StatusCard(
       leading: Container(
         padding: const EdgeInsets.all(10),
@@ -756,115 +698,85 @@ class _ParentalScreenState extends ConsumerState<ParentalScreen> {
         ),
         child: AppIcon(AppIcons.graphUp, color: c.accent, size: 22),
       ),
-      title: 'Aplikasi & Laman Sering Diakses',
+      title: 'Ringkasan Aktivitas Web & DNS',
       subtitle: state.isServiceOnline
-          ? 'Berdasarkan statistik kueri AdGuard Home (Live)'
+          ? 'Statistik AdGuard Home (Live)'
           : 'Menampilkan cache riwayat terakhir (PC offline)',
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Divider(height: 16),
-          if (topApps.isNotEmpty) ...[
-            Text(
-              'Aplikasi Terpopuler',
-              style: AppTheme.bodyMediumOf(context).copyWith(
-                fontWeight: FontWeight.w600,
-                color: c.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...topApps.take(5).map((app) {
-              final name = app['name']?.toString() ?? 'Aplikasi';
-              final count = app['count'] is int
-                  ? app['count'] as int
-                  : int.tryParse(app['count'].toString()) ?? 0;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    AppIcon(AppIcons.bolt, size: 16, color: c.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: AppTheme.bodyMediumOf(context)
-                            .copyWith(color: c.textPrimary),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.surfaceVariant,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Total Kueri', style: AppTheme.bodySmallOf(context)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$totalQueries',
+                        style: AppTheme.headingMediumOf(context),
                       ),
-                    ),
-                    Text(
-                      '$count kueri',
-                      style: AppTheme.bodySmallOf(context)
-                          .copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              );
-            }),
-          ],
-          if (topDomains.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Domain Teratas',
-              style: AppTheme.bodyMediumOf(context).copyWith(
-                fontWeight: FontWeight.w600,
-                color: c.textPrimary,
               ),
-            ),
-            const SizedBox(height: 8),
-            ...topDomains.take(5).map((dom) {
-              final domain = dom['domain']?.toString() ??
-                  dom['name']?.toString() ??
-                  'Domain';
-              final count = dom['count'] is int
-                  ? dom['count'] as int
-                  : int.tryParse(dom['count'].toString()) ?? 0;
-              final isBlocked = state.isDomainBlocked(domain);
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    AppIcon(
-                      isBlocked ? AppIcons.shieldWarning : AppIcons.globe,
-                      size: 15,
-                      color: isBlocked ? c.danger : c.textSecondary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        domain,
-                        style: AppTheme.bodySmallOf(context)
-                            .copyWith(color: c.textPrimary),
-                        overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.surfaceVariant,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Aturan Blokir',
+                        style: AppTheme.bodySmallOf(context),
                       ),
-                    ),
-                    Text('$count kali', style: AppTheme.bodySmallOf(context)),
-                    const SizedBox(width: 6),
-                    if (isBlocked)
-                      StatusBadge(label: 'DIBLOKIR', color: c.danger)
-                    else
-                      InkWell(
-                        onTap: () => _openWebActivityScreen(context),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Text(
-                            'Blokir',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: c.warning,
-                            ),
-                          ),
-                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$totalBlockedRules aktif',
+                        style: AppTheme.headingMediumOf(context),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
-              );
-            }),
-          ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              AppIcon(AppIcons.bolt, size: 16, color: c.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Teratas: $topLabel',
+                  style: AppTheme.bodyMediumOf(context)
+                      .copyWith(color: c.textPrimary),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,

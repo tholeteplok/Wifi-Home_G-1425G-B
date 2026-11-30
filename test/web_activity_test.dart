@@ -13,6 +13,8 @@ import 'package:hifi_app/models/router_status.dart';
 import 'package:hifi_app/models/service_schedule.dart';
 import 'package:hifi_app/models/wan_status.dart';
 import 'package:hifi_app/models/wifi_config.dart';
+import 'package:hifi_app/widgets/router_dns_card.dart';
+import 'package:hifi_app/widgets/status_card.dart';
 import 'package:solar_iconkit/solar_iconkit.dart';
 
 class _TestRouterNotifier extends StateNotifier<RouterDashboardState>
@@ -320,9 +322,18 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Cek Global view
+      // Cek Global view + strip status DNS ringkas yang membuka modal RouterDnsCard
       expect(find.text('Semua Perangkat (Global)'), findsWidgets);
       expect(find.text('Tablet Anak (192.168.1.75)'), findsOneWidget);
+      expect(find.byType(AppCompactStatusStrip), findsOneWidget);
+      expect(find.byType(RouterDnsCard), findsNothing);
+      await tester.tap(find.byType(AppCompactStatusStrip));
+      await tester.pumpAndSettle();
+      expect(find.text('Pengaturan DNS Router'), findsOneWidget);
+      expect(find.byType(RouterDnsCard), findsOneWidget);
+      Navigator.of(tester.element(find.text('Pengaturan DNS Router'))).pop();
+      await tester.pumpAndSettle();
+
       expect(find.text('YouTube'), findsOneWidget);
       expect(find.text('youtube.com'), findsOneWidget);
       expect(find.text('m.tiktok.com'), findsOneWidget);

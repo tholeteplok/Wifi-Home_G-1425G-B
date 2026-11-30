@@ -13,7 +13,7 @@ import '../../widgets/status_card.dart';
 
 /// Layar Jadwal Blokir Aplikasi & Layanan (Senin–Jumat / Jam Main / 24 Jam)
 /// terhubung langsung ke API native AdGuard Home (`AppConstants.companionLanHost:3000`).
-/// Mendukung cakupan Global maupun Per Perangkat serta Paket Lunar Client.
+/// Mendukung cakupan Global maupun Per Perangkat.
 class ServiceScheduleScreen extends ConsumerStatefulWidget {
   final Device? initialDevice;
 
@@ -84,7 +84,6 @@ class _ServiceScheduleScreenState extends ConsumerState<ServiceScheduleScreen> {
   List<AdGuardServiceItem> _allServices = _builtinPopularServices;
   Set<String> _selectedServiceIds = {};
   ServiceBlockSchedule _schedule = ServiceBlockSchedule.weekdaysBlocked();
-  bool _lunarClientBlocked = false;
   bool _isLoading = true;
   bool _isSaving = false;
   bool _showAllServices = false;
@@ -122,7 +121,6 @@ class _ServiceScheduleScreenState extends ConsumerState<ServiceScheduleScreen> {
       if (config != null) {
         _selectedServiceIds = Set<String>.from(config.serviceIds);
         _schedule = config.schedule;
-        _lunarClientBlocked = config.lunarClientBlocked;
       }
       _isLoading = false;
     });
@@ -145,11 +143,9 @@ class _ServiceScheduleScreenState extends ConsumerState<ServiceScheduleScreen> {
       if (cfg != null) {
         _selectedServiceIds = Set<String>.from(cfg.serviceIds);
         _schedule = cfg.schedule;
-        _lunarClientBlocked = cfg.lunarClientBlocked;
       } else {
         _selectedServiceIds = {};
         _schedule = ServiceBlockSchedule.weekdaysBlocked();
-        _lunarClientBlocked = false;
       }
       _isLoading = false;
     });
@@ -219,7 +215,6 @@ class _ServiceScheduleScreenState extends ConsumerState<ServiceScheduleScreen> {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final routerState = ref.watch(routerStateProvider);
-    final parentalNotifier = ref.read(parentalStateProvider.notifier);
 
     final selectableDevices = <Device>[];
     final seenIps = <String>{};
@@ -462,53 +457,7 @@ class _ServiceScheduleScreenState extends ConsumerState<ServiceScheduleScreen> {
                     ),
                   ),
 
-                  // 3. Paket Tambahan Lunar Client & Server Kustom
-                  const SectionHeader(title: 'Proteksi Game & Lunar Client'),
-                  StatusCard(
-                    leading: Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: (_lunarClientBlocked ? c.danger : c.primary)
-                            .withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: AppIcon(
-                        AppIcons.gamepad,
-                        color: _lunarClientBlocked ? c.danger : c.primary,
-                        size: 20,
-                      ),
-                    ),
-                    title: 'Blokir Domain Lunar Client',
-                    subtitle:
-                        'Blokir lunarclient.com, lunarclient.gg & moonsworth.com. Centang "Minecraft" di bawah untuk memblokir autentikasi server kustom premium.',
-                    trailing: Switch(
-                      value: _lunarClientBlocked,
-                      onChanged: (val) async {
-                        setState(() => _lunarClientBlocked = val);
-                        final ok =
-                            await parentalNotifier.toggleLunarClientPack(
-                          enable: val,
-                          clientIp: _selectedDeviceIp,
-                        );
-                        if (!ok && mounted && context.mounted) {
-                          setState(() => _lunarClientBlocked = !val);
-                          final err = ref.read(parentalStateProvider).errorMessage;
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  err ??
-                                      'Gagal mengubah blokir Lunar Client di AdGuard Home.',
-                                ),
-                              ),
-                            );
-                        }
-                      },
-                    ),
-                  ),
-
-                  // 4. Pilih Aplikasi / Layanan (139+ Layanan AdGuard)
+                  // 3. Pilih Aplikasi / Layanan (139+ Layanan AdGuard - Progresif)
                   SectionHeader(
                     title:
                         'Pilih Aplikasi Dibatasi (${_selectedServiceIds.length} dipilih)',
@@ -550,11 +499,23 @@ class _ServiceScheduleScreenState extends ConsumerState<ServiceScheduleScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Builder(
                       builder: (context) {
-                        final showAll =
-                            _searchQuery.trim().isNotEmpty || _showAllServices;
-                        final visibleServices = showAll
-                            ? filteredServices
-                            : filteredServices.take(60).toList();
+                        final isSearching = _searchQuery.trim().isNotEmpty;
+                        final showAll = isSearching || _showAllServices;
+                        final compactRaw = filteredServices
+                            .where(
+                              (s) =>
+                                  _selectedServiceIds.contains(s.id) ||
+                                  _popularIds.contains(s.id),
+                            )
+                            .toList();
+                        final compactServices = compactRaw.isNotEmpty
+                            ? compactRaw
+                            : filteredServices.take(16).toList();
+                        final visibleServices =
+                            showAll ? filteredServices : compactServices;
+                        final hasHiddenServices = !showAll &&
+                            filteredServices.length > compactServices.length;
+
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -594,15 +555,27 @@ class _ServiceScheduleScreenState extends ConsumerState<ServiceScheduleScreen> {
                                 );
                               }).toList(),
                             ),
-                            if (!showAll && filteredServices.length > 60)
+                            if (hasHiddenServices)
                               Padding(
                                 padding: const EdgeInsets.only(top: 8),
                                 child: TextButton(
                                   onPressed: () =>
                                       setState(() => _showAllServices = true),
                                   child: Text(
-                                    'Tampilkan semua (${filteredServices.length} aplikasi)',
+                                    'Lihat semua (${filteredServices.length} layanan)',
                                   ),
+                                ),
+                              )
+                            else if (_showAllServices &&
+                                !isSearching &&
+                                filteredServices.length >
+                                    compactServices.length)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: TextButton(
+                                  onPressed: () =>
+                                      setState(() => _showAllServices = false),
+                                  child: const Text('Ringkas ke layanan populer'),
                                 ),
                               ),
                           ],

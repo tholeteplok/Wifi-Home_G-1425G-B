@@ -46,14 +46,6 @@ class _WifiScreenState extends ConsumerState<WifiScreen> {
         subtitle: 'Dual-Band ${AppConstants.routerModelName}',
         isLoading: state.isLoading,
         onRefresh: () => notifier.refresh(),
-        extraActions: [
-          if (primaryWifi != null)
-            IconButton(
-              icon: AppIcon(AppIcons.share, color: c.textPrimary, size: 20),
-              tooltip: 'Bagikan QR Wi-Fi',
-              onPressed: () => _showQrModal(context, primaryWifi),
-            ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => notifier.refresh(),

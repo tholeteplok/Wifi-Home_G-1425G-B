@@ -97,6 +97,9 @@ class _SchedTestParentalNotifier extends StateNotifier<ParentalDashboardState>
   Future<List<AdGuardServiceItem>> loadAllAdGuardServices() async => const [
         AdGuardServiceItem(id: 'minecraft', name: 'Minecraft', groupId: 'gaming'),
         AdGuardServiceItem(id: 'youtube', name: 'YouTube', groupId: 'streaming'),
+        AdGuardServiceItem(id: '9gag', name: '9GAG', groupId: 'social_network'),
+        AdGuardServiceItem(id: 'twitch', name: 'Twitch', groupId: 'streaming'),
+        AdGuardServiceItem(id: 'pinterest', name: 'Pinterest', groupId: 'social_network'),
       ];
 
   @override
@@ -253,7 +256,8 @@ void main() {
   });
 
   group('ServiceScheduleScreen Widget Tests', () {
-    testWidgets('selects apps, toggles Lunar Client, and saves schedule',
+    testWidgets(
+        'selects apps, reveals extra services via search/expand, and saves schedule',
         (tester) async {
       tester.view.physicalSize = const Size(900, 2000);
       tester.view.devicePixelRatio = 1.0;
@@ -299,17 +303,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Jadwal Blokir Aplikasi'), findsOneWidget);
+      // Lunar Client sudah dipindah ke Kontrol Keluarga
+      expect(find.text('Blokir Domain Lunar Client'), findsNothing);
+      // Pengungkapan progresif: populer/terpilih tampil, non-populer disembunyikan dulu
       expect(find.text('Minecraft'), findsOneWidget);
       expect(find.text('YouTube'), findsOneWidget);
+      expect(find.text('9GAG'), findsNothing);
+      expect(find.text('Lihat semua (5 layanan)'), findsOneWidget);
 
-      // Pilih YouTube dan aktifkan paket Lunar Client
+      // Cari layanan non-populer lewat kotak pencarian
+      await tester.enterText(find.byType(TextField), '9gag');
+      await tester.pumpAndSettle();
+      expect(find.text('9GAG'), findsOneWidget);
+
+      // Kosongkan pencarian lalu pilih YouTube dan simpan jadwal
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
       await tester.tap(find.text('YouTube'));
-      await tester.tap(find.byType(Switch).last);
       await tester.pumpAndSettle();
 
-      expect(parentalNotifier.lunarPackEnabled, isTrue);
-
-      // Simpan jadwal
       await tester.tap(find.text('Simpan Jadwal ke AdGuard Home'));
       await tester.pumpAndSettle();
 

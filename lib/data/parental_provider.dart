@@ -93,6 +93,7 @@ class ParentalDashboardState {
   final String? errorMessage;
   final List<DeviceGroup> groups;
   final bool antiVpnEnabled;
+  final bool lunarClientBlocked;
   final Map<String, dynamic> vpnClients;
   final List<Map<String, dynamic>> dnsTopApps;
   final List<Map<String, dynamic>> dnsTopDomains;
@@ -114,6 +115,7 @@ class ParentalDashboardState {
     this.errorMessage,
     this.groups = const [],
     this.antiVpnEnabled = false,
+    this.lunarClientBlocked = false,
     this.vpnClients = const {},
     this.dnsTopApps = const [],
     this.dnsTopDomains = const [],
@@ -193,6 +195,7 @@ class ParentalDashboardState {
     String? errorMessage,
     List<DeviceGroup>? groups,
     bool? antiVpnEnabled,
+    bool? lunarClientBlocked,
     Map<String, dynamic>? vpnClients,
     List<Map<String, dynamic>>? dnsTopApps,
     List<Map<String, dynamic>>? dnsTopDomains,
@@ -214,6 +217,7 @@ class ParentalDashboardState {
       errorMessage: errorMessage,
       groups: groups ?? this.groups,
       antiVpnEnabled: antiVpnEnabled ?? this.antiVpnEnabled,
+      lunarClientBlocked: lunarClientBlocked ?? this.lunarClientBlocked,
       vpnClients: vpnClients ?? this.vpnClients,
       dnsTopApps: dnsTopApps ?? this.dnsTopApps,
       dnsTopDomains: dnsTopDomains ?? this.dnsTopDomains,
@@ -375,21 +379,23 @@ class ParentalStateNotifier extends StateNotifier<ParentalDashboardState> {
       }
 
       // Companion online — ambil ekstra fitur secara paralel
-      final companionPayloads = await Future.wait([
+      final companionPayloads = await Future.wait<dynamic>([
         _client.getParentalData(),
         _client.getLimits(),
         _client.getVpnStatus(),
         _client.getDnsStats(),
+        _client.isLunarClientBlocked(),
       ]);
-      final parentalData = companionPayloads[0];
+      final parentalData = companionPayloads[0] as Map<String, dynamic>?;
       _rawGroupList = (parentalData?['groups'] as List<dynamic>?) ?? [];
       if (groups.isEmpty && _rawGroupList.isNotEmpty) {
         groups = _parseGroups(parentalData);
       }
 
-      final limitsData = companionPayloads[1];
-      final vpnData = companionPayloads[2];
-      final dnsData = companionPayloads[3];
+      final limitsData = companionPayloads[1] as Map<String, dynamic>?;
+      final vpnData = companionPayloads[2] as Map<String, dynamic>?;
+      final dnsData = companionPayloads[3] as Map<String, dynamic>?;
+      final lunarBlocked = companionPayloads[4] == true;
 
       final hasDnsPayload = dnsData != null;
       final nextTopApps = hasDnsPayload
@@ -411,6 +417,7 @@ class ParentalStateNotifier extends StateNotifier<ParentalDashboardState> {
             ? Map<String, dynamic>.from(limitsData!['limits'])
             : (limitsData ?? {}),
         antiVpnEnabled: vpnData?['enabled'] == true,
+        lunarClientBlocked: lunarBlocked,
         vpnClients: Map<String, dynamic>.from(vpnData?['vpnClients'] ?? {}),
         dnsTopApps: nextTopApps,
         dnsTopDomains: nextTopDomains,
@@ -1298,10 +1305,14 @@ class ParentalStateNotifier extends StateNotifier<ParentalDashboardState> {
       final health = await _client.checkHealth();
       if (!health.isAvailable) return false;
     }
-    return _client.setLunarClientBlocked(
+    final ok = await _client.setLunarClientBlocked(
       blocked: enable,
       clientIp: clientIp,
     );
+    if (ok && (clientIp == null || clientIp.trim().isEmpty)) {
+      state = state.copyWith(lunarClientBlocked: enable);
+    }
+    return ok;
   }
 
   /// Buat profil grup parental control baru langsung di router Nokia.

@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/theme/theme_provider.dart';
 import '../../data/parental_provider.dart';
 import '../../data/router_provider.dart';
 import '../../data/traffic_monitor.dart';
@@ -16,9 +15,10 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/device_tile.dart';
+import '../../widgets/router_dns_card.dart';
 import '../../widgets/status_card.dart';
 import '../../widgets/traffic_chart_card.dart';
-import '../auth/login_screen.dart';
+import '../settings/settings_screen.dart';
 
 enum HubStatsViewMode {
   usage,
@@ -26,7 +26,7 @@ enum HubStatsViewMode {
 }
 
 /// Screen Tab ke-5: Hub Nokia G-1425G-B, Statistik Penggunaan Data (Usage),
-/// Diagnostik Ping/Optik/Port LAN, Pengaturan Tema Siang/Malam, dan Logout.
+/// serta Diagnostik Ping/Optik/Port LAN. Pengaturan Tema & Akun dipindah ke [SettingsScreen].
 class HubStatsScreen extends ConsumerStatefulWidget {
   /// True saat tab Hub sedang terlihat → polling trafik dipercepat untuk laju live.
   final bool isActive;
@@ -79,8 +79,6 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
     final c = context.appColors;
     final routerState = ref.watch(routerStateProvider);
     final routerNotifier = ref.read(routerStateProvider.notifier);
-    final parentalState = ref.watch(parentalStateProvider);
-    final themeMode = ref.watch(themeModeProvider);
 
     return Scaffold(
       backgroundColor: c.background,
@@ -91,6 +89,15 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
         subtitle: routerState.routerStatus.modelName ?? AppConstants.routerModelName,
         isLoading: routerState.isLoading,
         onRefresh: () => routerNotifier.refresh(),
+        extraActions: [
+          AppTopBarActionButton(
+            tooltip: 'Pengaturan',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+            child: AppIcon(AppIcons.settings, size: 20, color: c.textPrimary),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => routerNotifier.refresh(),
@@ -105,26 +112,30 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
                 onDismiss: routerNotifier.clearError,
               ),
 
-            // Segmented Switcher: Usage vs Hub Hardware & Settings
+            // Segmented Switcher: Usage vs Hub & Diagnostik
             AppSegmentTabs(
-              labels: const ['Penggunaan (Usage)', 'Hub & Pengaturan'],
+              labels: const ['Penggunaan (Usage)', 'Hub & Diagnostik'],
               selectedIndex: _viewMode == HubStatsViewMode.usage ? 0 : 1,
-              onSelected: (idx) => setState(
-                () => _viewMode = idx == 0
+              onSelected: (idx) {
+                final next = idx == 0
                     ? HubStatsViewMode.usage
-                    : HubStatsViewMode.hub,
-              ),
+                    : HubStatsViewMode.hub;
+                setState(() => _viewMode = next);
+                if (next == HubStatsViewMode.hub &&
+                    ref.read(parentalStateProvider).routerPrimaryDns == null) {
+                  ref.read(parentalStateProvider.notifier).fetchDnsActivity();
+                }
+              },
             ),
             const SizedBox(height: 12),
 
             if (_viewMode == HubStatsViewMode.usage)
-              _buildUsageView(context, routerState, parentalState)
+              _buildUsageView(context, routerState)
             else
               _buildHubView(
                 context,
                 routerState,
                 routerNotifier,
-                themeMode,
               ),
           ],
         ),
@@ -139,7 +150,6 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
   Widget _buildUsageView(
     BuildContext context,
     RouterDashboardState routerState,
-    ParentalDashboardState parentalState,
   ) {
     final c = context.appColors;
     final router = routerState.routerStatus;
@@ -225,39 +235,6 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
           color: c.success,
           iconName: AppIcons.lanPort,
         ),
-
-        if (parentalState.isServiceOnline &&
-            parentalState.dnsTopApps.isNotEmpty) ...[
-          const SectionHeader(title: 'Aplikasi Terpopuler (AdGuard DNS)'),
-          ...parentalState.dnsTopApps.take(5).map((app) {
-            final name = app['name']?.toString() ?? 'Aplikasi';
-            final count = app['count'] is int
-                ? app['count'] as int
-                : int.tryParse(app['count'].toString()) ?? 0;
-            return StatusCard(
-              leading: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: c.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                alignment: Alignment.center,
-                child: AppIcon(AppIcons.bolt, color: c.primary, size: 19),
-              ),
-              title: name,
-              subtitle: 'Aktivitas DNS AdGuard Home',
-              trailing: Text(
-                '$count kueri',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: c.textPrimary,
-                  fontSize: 13,
-                ),
-              ),
-            );
-          }),
-        ],
       ],
     );
   }
@@ -306,14 +283,13 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
   }
 
   // ─────────────────────────────────────────────
-  // VIEW 2: HUB HARDWARE NOKIA & SETTINGS
+  // VIEW 2: HUB HARDWARE NOKIA & DIAGNOSTIK
   // ─────────────────────────────────────────────
 
   Widget _buildHubView(
     BuildContext context,
     RouterDashboardState routerState,
     RouterStateNotifier routerNotifier,
-    ThemeMode themeMode,
   ) {
     final c = context.appColors;
     final router = routerState.routerStatus;
@@ -480,54 +456,8 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
           ),
         ),
 
-        // Pengaturan Tema Siang / Malam & Akun
-        const SectionHeader(title: 'Tampilan & Akun'),
-
-        StatusCard(
-          leading: _iconBadge(
-            context.isDarkMode ? AppIcons.moon : AppIcons.sun,
-            c.primary,
-          ),
-          title: 'Tema Aplikasi',
-          subtitle: 'Pilih tampilan Siang, Malam, atau ikuti sistem ponsel',
-          content: Row(
-            children: [
-              _buildThemeOptionChip(context, 'Sistem', ThemeMode.system, themeMode),
-              const SizedBox(width: 8),
-              _buildThemeOptionChip(context, 'Siang', ThemeMode.light, themeMode),
-              const SizedBox(width: 8),
-              _buildThemeOptionChip(context, 'Malam', ThemeMode.dark, themeMode),
-            ],
-          ),
-        ),
-
-        ExpandableStatusCard(
-          leading: _iconBadge(AppIcons.info, c.textSecondary),
-          title: 'Spesifikasi Firmware & Hardware',
-          subtitle: router.firmwareVersion ?? AppConstants.routerModelName,
-          expandedChild: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Divider(height: 16),
-              _specRow(context, 'Model', router.modelName ?? 'G-1425G-B'),
-              _specRow(context, 'Chipset', router.chipset ?? '--'),
-              _specRow(context, 'Hardware Ver', router.hardwareVersion ?? '--'),
-              _specRow(context, 'Firmware', router.firmwareVersion ?? '--'),
-              _specRow(context, 'Serial Number', router.serialNumber ?? '--'),
-            ],
-          ),
-        ),
-
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          child: ActionButton(
-            iconName: AppIcons.logout,
-            label: 'Keluar dari Router',
-            subtitle: 'Hapus kredensial tersimpan di perangkat ini',
-            color: c.danger,
-            onTap: () => _handleLogout(context),
-          ),
-        ),
+        const SectionHeader(title: 'DNS Router & AdGuard'),
+        const RouterDnsCard(),
       ],
     );
   }
@@ -579,33 +509,6 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
       ),
       alignment: Alignment.center,
       child: AppIcon(iconName, color: color, size: 20),
-    );
-  }
-
-  Widget _buildThemeOptionChip(
-    BuildContext context,
-    String label,
-    ThemeMode mode,
-    ThemeMode current,
-  ) {
-    final c = context.appColors;
-    final selected = mode == current;
-    return Expanded(
-      child: ChoiceChip(
-        label: Center(child: Text(label)),
-        selected: selected,
-        showCheckmark: false,
-        onSelected: (_) => ref.read(themeModeProvider.notifier).setThemeMode(mode),
-        selectedColor: c.primary.withValues(alpha: 0.16),
-        side: BorderSide(
-          color: selected ? c.primary : c.border,
-        ),
-        labelStyle: TextStyle(
-          fontSize: 12.5,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? c.primary : c.textSecondary,
-        ),
-      ),
     );
   }
 
@@ -814,27 +717,5 @@ class _HubStatsScreenState extends ConsumerState<HubStatsScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _handleLogout(BuildContext context) async {
-    final confirmed = await ConfirmDialog.show(
-      context,
-      title: 'Keluar dari Aplikasi?',
-      message:
-          'Kredensial tersimpan akan dihapus dari perangkat dan Anda perlu login kembali.',
-      confirmLabel: 'Keluar',
-      isDestructive: true,
-      iconName: AppIcons.logout,
-    );
-    if (!confirmed || !context.mounted) return;
-
-    ref.read(nokiaClientProvider).invalidateSession();
-    await ref.read(secureStorageProvider).clearCredentials();
-    if (context.mounted) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
-    }
   }
 }
